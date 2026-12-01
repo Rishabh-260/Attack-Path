@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A local cyber range for tracing simulated identity and access failures.">
+  <title>Attack Path | Training Range</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/console.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="/" aria-label="Attack Path home">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        Attack Path
+      </a>
+      <a class="schema" href="/openapi.json" target="_blank" rel="noopener">API schema <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <p class="eyebrow">Enterprise cyber range</p>
+        <h1 id="title">Trace the attack path.</h1>
+        <p class="intro">Follow a fictional identity across a segmented environment. Change the scenario controls to see where the path stops.</p>
+      </div>
+      <button type="button" class="secondary" id="new-session" hidden>New session</button>
+    </section>
+
+    <div class="workspace">
+      <div class="range">
+        <section class="panel" aria-labelledby="topology-title">
+          <div class="panel-heading">
+            <div>
+              <h2 id="topology-title">Network topology</h2>
+              <p id="inventory-summary">Discovered hosts and your current context.</p>
+            </div>
+          </div>
+          <div class="zones">
+            <section class="zone" aria-labelledby="edge-label">
+              <h3 id="edge-label">Edge</h3>
+              <ul class="hosts" id="zone-edge"><li class="empty">No visible hosts</li></ul>
+            </section>
+            <section class="zone" aria-labelledby="services-label">
+              <h3 id="services-label">Services</h3>
+              <ul class="hosts" id="zone-services"><li class="empty">No visible hosts</li></ul>
+            </section>
+            <section class="zone" aria-labelledby="restricted-label">
+              <h3 id="restricted-label">Restricted</h3>
+              <ul class="hosts" id="zone-restricted"><li class="empty">No visible hosts</li></ul>
+            </section>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="path-title">
+          <div class="panel-heading">
+            <div>
+              <h2 id="path-title">Scenario path</h2>
+              <p id="path-summary">Start a session to see its stages.</p>
+            </div>
+            <div class="progress-area" id="progress-area" hidden>
+              <label class="sr-only" for="progress">Stages completed</label>
+              <progress id="progress"></progress>
+            </div>
+          </div>
+          <ol class="stages" id="stages" hidden></ol>
+        </section>
+      </div>
+
+      <aside class="panel controls" aria-label="Session controls">
+        <div id="setup">
+          <h2>Configure session</h2>
+          <form id="session-form" method="post">
+            <label for="scenario">Scenario</label>
+            <select required id="scenario" aria-describedby="scenario-description" disabled>
+              <option value="">Loading scenarios…</option>
+            </select>
+            <p class="hint" id="scenario-description"></p>
+
+            <label for="role">Session role</label>
+            <select id="role" aria-describedby="role-description">
+              <option value="participant">Participant</option>
+              <option value="observer">Observer</option>
+            </select>
+            <p class="hint" id="role-description">Participants can advance the scenario.</p>
+
+            <fieldset id="controls">
+              <legend>Simulated misconfigurations</legend>
+            </fieldset>
+
+            <label for="key">Operator key</label>
+            <input id="key" type="password" required autocomplete="off" spellcheck="false" aria-describedby="key-description">
+            <p class="hint" id="key-description">Use <code>RANGE_OPERATOR_KEY</code> from the local <code>.env</code> file.</p>
+            <button class="primary" id="create" type="submit" disabled>Start session</button>
+          </form>
+          <details class="token-area">
+            <summary>Resume with a session token</summary>
+            <form id="resume-form" method="post">
+              <label for="resume-token">Session token</label>
+              <input id="resume-token" required type="password" autocomplete="off" spellcheck="false">
+              <button class="secondary" type="submit">Resume session</button>
+            </form>
+          </details>
+        </div>
+
+        <div id="active-session" hidden>
+          <h2>Action console</h2>
+          <dl class="context">
+            <dt>Role</dt><dd id="active-role"></dd>
+            <dt>Demo identity</dt><dd id="identity"></dd>
+            <dt>Context</dt><dd id="context"></dd>
+          </dl>
+          <form id="action-form" method="post">
+            <label for="action">Action</label>
+            <select id="action" required></select>
+            <label for="target">Target service</label>
+            <select id="target" required></select>
+            <button type="submit" class="primary">Run action</button>
+          </form>
+          <div id="latest" class="latest" role="status" hidden></div>
+          <details class="token-area">
+            <summary>Session token</summary>
+            <label for="token-value">Bearer token for API requests</label>
+            <input readonly id="token-value" type="password">
+            <button type="button" class="secondary" id="copy-token">Copy token</button>
+            <p id="copy-status" class="hint" role="status"></p>
+          </details>
+        </div>
+        <p id="error" class="error" role="alert" hidden></p>
+      </aside>
+    </div>
+
+    <section class="panel audit" id="audit-panel" aria-labelledby="audit-title" hidden>
+      <div class="panel-heading">
+        <div>
+          <h2 id="audit-title">Audit trail</h2>
+          <p>Latest 25 events for this session.</p>
+        </div>
+        <button type="button" class="secondary" id="refresh">Refresh</button>
+      </div>
+      <div class="table-wrap" tabindex="0" aria-label="Scrollable audit trail">
+        <table role="table" aria-labelledby="audit-title">
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Time</th><th scope="col" role="columnheader">Action</th><th scope="col" role="columnheader">Target</th><th scope="col" role="columnheader">Result</th><th scope="col" role="columnheader">Evidence</th></tr></thead>
+          <tbody id="audit-events" role="rowgroup"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

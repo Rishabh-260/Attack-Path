@@ -1,0 +1,6 @@
+*
+!attack_path/
+!attack_path/**
+!requirements.txt
+**/__pycache__/
+**/*.py[cod]

@@ -1,0 +1,34 @@
+name: Range checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check scenario rules
+        run: python -m unittest discover -s tests
+      - name: Start range
+        run: |
+          python scripts/init_env.py
+          docker compose up --build --wait --wait-timeout 120
+      - name: Check API and session isolation
+        run: python tests/smoke.py
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop range
+        if: always()
+        run: docker compose down

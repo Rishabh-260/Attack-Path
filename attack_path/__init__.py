@@ -1,0 +1,1 @@
+"""Attack Path training range."""

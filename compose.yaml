@@ -1,0 +1,102 @@
+name: attack-path
+
+x-fixture: &fixture
+  image: attack-path-fixture:local
+  build:
+    context: .
+    target: fixture
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  healthcheck:
+    test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8090/healthz', timeout=2).close()"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+
+services:
+  api:
+    build:
+      context: .
+      target: api
+    ports:
+      - "127.0.0.1:${RANGE_PORT:-8080}:8000"
+    environment:
+      RANGE_OPERATOR_KEY: ${RANGE_OPERATOR_KEY:?Run python scripts/init_env.py first}
+      POSTGRES_HOST: db
+      POSTGRES_DB: attack_path
+      POSTGRES_USER: attack_path
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/init_env.py first}
+    networks: [entry, control, edge, services, restricted]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      db:
+        condition: service_healthy
+      portal:
+        condition: service_healthy
+      reports:
+        condition: service_healthy
+      directory:
+        condition: service_healthy
+      vault:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  portal:
+    <<: *fixture
+    environment:
+      FIXTURE_HOST: portal
+    networks: [edge]
+
+  reports:
+    <<: *fixture
+    environment:
+      FIXTURE_HOST: reports
+    networks: [services]
+
+  directory:
+    <<: *fixture
+    environment:
+      FIXTURE_HOST: directory
+    networks: [services]
+
+  vault:
+    <<: *fixture
+    environment:
+      FIXTURE_HOST: vault
+    networks: [restricted]
+
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: attack_path
+      POSTGRES_USER: attack_path
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/init_env.py first}
+    volumes:
+      - data:/var/lib/postgresql/data
+    networks: [control]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+networks:
+  entry: {}
+  control:
+    internal: true
+  edge:
+    internal: true
+  services:
+    internal: true
+  restricted:
+    internal: true
+
+volumes:
+  data:
